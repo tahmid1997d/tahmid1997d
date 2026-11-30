@@ -25,6 +25,19 @@ export const theme = {
     shadow: "rgba(90, 62, 43, 0.28)",
     cream: "#FBF4E8",
   },
+  // CozyMama Creations brand (from cozymamacreations.netlify.app — see BRAND.md)
+  cozy: {
+    rose: "#A65869",
+    leaf: "#437443",
+    blush: "#E9B3A8",
+    ink: "#1D1D1F",
+    muted: "#6E6E73",
+    soft: "#F5F4F1",
+    cream: "#FBF8F4",
+    white: "#FFFFFF",
+    serif: "Instrument Serif",
+    sans: "Jost",
+  },
   fonts: {
     display: "Anek Bangla",
     body: "Hind Siliguri",

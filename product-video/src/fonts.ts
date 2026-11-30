@@ -10,6 +10,10 @@ const faces: [string, string, string, string, string][] = [
   ["Hind Siliguri", "HindSiliguri-normal-500-bengali.woff2", "normal", "500", BENGALI],
   ["Hind Siliguri", "HindSiliguri-normal-500-latin.woff2", "normal", "500", LATIN],
   ["Cormorant Garamond", "CormorantGaramond-italic-600-latin.woff2", "italic", "600", LATIN],
+  // CozyMama Creations brand fonts (from the website)
+  ["Instrument Serif", "InstrumentSerif-normal-400-latin.woff2", "normal", "400", LATIN],
+  ["Instrument Serif", "InstrumentSerif-italic-400-latin.woff2", "italic", "400", LATIN],
+  ["Jost", "Jost-normal-500-latin.woff2", "normal", "100 900", LATIN],
 ];
 
 const handle = delayRender("Loading local fonts");
