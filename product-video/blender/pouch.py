@@ -329,6 +329,9 @@ scene.view_settings.look = "AgX - Punchy"
 scene.view_settings.exposure = -0.55
 r.image_settings.file_format = "PNG"
 r.threads_mode = "AUTO"
+# resumable animation renders: skip frames that already exist
+r.use_overwrite = False
+r.use_placeholder = True
 
 if args.save_blend:
     bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(args.save_blend))
