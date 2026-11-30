@@ -14,6 +14,17 @@ export const theme = {
     white: "#FFFFFF",
     glow: "rgba(79, 114, 201, 0.45)",
   },
+  // Warm editorial look (v2): beige backdrop, brown line-work, gold trays.
+  editorial: {
+    bgTop: "#F6E7CF",
+    bgBottom: "#EBCB9C",
+    ink: "#5A3E2B",
+    inkDim: "#8A6A50",
+    gold: "#D9A05B",
+    goldDeep: "#B97E3C",
+    shadow: "rgba(90, 62, 43, 0.28)",
+    cream: "#FBF4E8",
+  },
   fonts: {
     display: "Anek Bangla",
     body: "Hind Siliguri",
