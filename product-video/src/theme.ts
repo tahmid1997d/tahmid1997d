@@ -1,0 +1,34 @@
+// theme.ts — single source of truth. Never inline colors/easings in components.
+import { Easing } from "remotion";
+import "./fonts";
+
+export const theme = {
+  colors: {
+    bg: "#F6F2EA", // cream, like the curtain
+    bgAlt: "#ECE5D8",
+    primary: "#4F72C9", // periwinkle — THE hero color (fabric blue)
+    accent: "#B8945A", // embroidered gold
+    ink: "#1D2740",
+    inkDim: "#5B6478",
+    card: "rgba(251, 249, 244, 0.86)",
+    white: "#FFFFFF",
+    glow: "rgba(79, 114, 201, 0.45)",
+  },
+  fonts: {
+    display: "Anek Bangla",
+    body: "Hind Siliguri",
+    script: "Cormorant Garamond",
+  },
+  ease: {
+    out: Easing.bezier(0.16, 1, 0.3, 1),
+    inOut: Easing.bezier(0.83, 0, 0.17, 1),
+    in: Easing.bezier(0.7, 0, 0.84, 0),
+  },
+  spring: {
+    snappy: { damping: 14, stiffness: 160, mass: 0.6 },
+    smooth: { damping: 20, stiffness: 90, mass: 1 },
+    bouncy: { damping: 11, stiffness: 170, mass: 0.7 },
+  },
+} as const;
+
+export const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
