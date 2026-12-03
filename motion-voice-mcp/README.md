@@ -81,6 +81,28 @@ motion-voice-mcp --http --port 8765        # http://127.0.0.1:8765/mcp
 
 ---
 
+## ২খ. অনলাইনে সবসময় চালু রাখা (Hugging Face — ফ্রি)
+
+কম্পিউটার বন্ধ থাকলেও ফোন/ব্রাউজার থেকে Claude.ai বা ChatGPT দিয়ে ব্যবহার করা যাবে।
+
+1. [huggingface.co](https://huggingface.co/join)-এ ফ্রি অ্যাকাউন্ট খুলুন।
+2. **New Space** → নাম দিন (যেমন `motionvoice`) → SDK: **Docker** → **Blank** → Hardware: **CPU basic (Free)** →
+   ভিজিবিলিটি **Private** → **Create Space**।
+3. Space-এর **Files** ট্যাব → **Add file → Upload files** → `motion-voice-online-huggingface.zip`-এর ভেতরের সব ফাইল/ফোল্ডার
+   (Dockerfile, README.md, pyproject.toml, motionvoice) টেনে ছেড়ে দিন → **Commit**।
+4. **Settings → Variables and secrets → New secret**:
+   - `MOTIONVOICE_TOKEN` = লম্বা একটা গোপন শব্দ (যেমন `tahmid-7Hq92kLmZ4xPr`) — এটা পাসওয়ার্ডের কাজ করে
+   - (ঐচ্ছিক) `GEMINI_API_KEY`
+5. ২–৫ মিনিট পর স্ট্যাটাস **Running** হবে। আপনার লিংক:
+   - MCP: `https://<ইউজারনেম>-motionvoice.hf.space/<TOKEN>/mcp`
+   - আপলোড পেজ: `https://<ইউজারনেম>-motionvoice.hf.space/<TOKEN>/upload`
+6. **Claude.ai** → Settings → Connectors → **Add custom connector** → MCP লিংকটা দিন।
+   **ChatGPT** → Settings → Connectors → Advanced → Developer mode → Create → একই লিংক, Authentication: None।
+
+তৈরি ভিডিও/ভয়েসের ডাউনলোড লিংক AI নিজেই দেবে (`video_url`, `audio_url`)। ছবি দিতে আপলোড পেজে আপলোড করে নামটা AI-কে বলুন,
+অথবা যেকোনো ছবির ইন্টারনেট লিংক দিন। ফ্রি Space ৪৮ ঘণ্টা কেউ ব্যবহার না করলে ঘুমিয়ে যায়, লিংকে ঢুকলে ১–২ মিনিটে আবার জাগে।
+সার্ভার রিস্টার্ট হলে পুরনো ফাইল মুছে যায় — দরকারি ভিডিও ডাউনলোড করে রাখবেন।
+
 ## ৩. টুলগুলো (১৫টা)
 
 | টুল | কাজ |

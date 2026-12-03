@@ -23,7 +23,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 from . import motion as M
 from .lipsync import OPENNESS, analyze
-from .util import find_font, need_ffmpeg, out_path, probe_duration, run_ffmpeg
+from .util import find_font, need_ffmpeg, out_path, probe_duration, resolve_input, run_ffmpeg
 
 # ---------------------------------------------------------------- matrices
 
@@ -368,10 +368,12 @@ class Scene:
     def _res(self, v):
         if not isinstance(v, str) or v.startswith("#") or not v:
             return v
+        if v.startswith(("http://", "https://")):
+            return resolve_input(v)
         p = Path(v).expanduser()
         if not p.is_absolute() and (self.base / p).exists():
             return str(self.base / p)
-        return str(p)
+        return resolve_input(str(p))
 
     def _resolve_paths(self, sc: dict) -> dict:
         for k in ("audio", "subtitles", "timeline"):

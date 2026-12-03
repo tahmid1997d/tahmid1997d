@@ -25,7 +25,7 @@ from . import photo25d as P
 from . import prompts as PR
 from . import render as R
 from . import voice as V
-from .util import output_dir
+from .util import file_url, output_dir, resolve_input
 
 INSTRUCTIONS = """Motion & Voice studio: free TTS (Bangla + 70 languages), voice effects, lip-sync, 2D and 2.5D
 animation, camera moves and video finishing. All files are written to the output folder; tools return paths.
@@ -44,19 +44,63 @@ else:
     mcp = _Server("motion-voice", instructions=INSTRUCTIONS)
 
 
+INPUT_ARGS = {"audio", "image", "video", "voice", "music", "subtitles", "depth", "clips", "scene", "background"}
+
+
+def _resolve_arg(k, v):
+    if k not in INPUT_ARGS:
+        return v
+    if k == "depth" and v in ("auto", "subject"):
+        return v
+    if isinstance(v, list):
+        return [resolve_input(x) if isinstance(x, str) else x for x in v]
+    if isinstance(v, str) and not v.lstrip().startswith("{"):
+        return resolve_input(v)
+    return v
+
+
+def _add_urls(obj):
+    """In cloud mode, add a download URL next to every output file path."""
+    if isinstance(obj, dict):
+        out = {}
+        for k, v in obj.items():
+            out[k] = _add_urls(v)
+            if isinstance(v, str) and v.startswith("/") and os.path.isfile(v):
+                u = file_url(v)
+                if u:
+                    out[f"{k}_url"] = u
+        return out
+    if isinstance(obj, list):
+        return [_add_urls(x) for x in obj]
+    return obj
+
+
+def tool(**kw):
+    """mcp.tool() + resolve URL / uploaded-file inputs + add download URLs to results."""
+    import functools
+
+    def deco(fn):
+        @functools.wraps(fn)
+        def wrapper(*args, **kwargs):
+            kwargs = {k: _resolve_arg(k, v) for k, v in kwargs.items()}
+            return _add_urls(fn(*args, **kwargs))
+        return mcp.tool(**kw)(wrapper)
+    return deco
+
+
 def _preview_image(path: str) -> Image:
     return Image(path=path)
 
 
 # ======================================================================= voice
-@mcp.tool()
+@tool()
 def list_voices(provider: str = "edge", language: str = "bn") -> list[dict]:
     """List voices. provider: edge (free, online, 400+ voices), gemini (expressive, needs GEMINI_API_KEY),
     piper (offline). language filters edge voices by locale prefix e.g. 'bn', 'en-US', 'hi', 'ar' ('' = all)."""
     return V.list_voices(provider, language)
 
 
-@mcp.tool()
+@tool()
 def text_to_speech(text: str, provider: str = "edge", voice: str = "", style: str = "", rate: float = 1.0,
                    pitch_hz: int = 0, effect: str = "none", pitch_semitones: float = 0.0, output: str = "",
                    format: str = "mp3") -> dict:
@@ -71,7 +115,7 @@ def text_to_speech(text: str, provider: str = "edge", voice: str = "", style: st
     return V.synthesize(text, provider, voice, style, rate, pitch_hz, 1.0, effect, pitch_semitones, output or None, format)
 
 
-@mcp.tool()
+@tool()
 def voice_effect(audio: str, effect: str = "cartoon", pitch_semitones: float = 0.0, speed: float = 1.0,
                  extra_ffmpeg_filters: str = "", output: str = "") -> dict:
     """Apply a character voice effect / pitch / speed to any audio file (also your own recorded voice)."""
@@ -79,7 +123,7 @@ def voice_effect(audio: str, effect: str = "cartoon", pitch_semitones: float = 0
     return {"audio": str(p)}
 
 
-@mcp.tool()
+@tool()
 def dialogue_to_speech(lines: list[dict], gap: float = 0.35, output: str = "") -> dict:
     """Multi-character script -> one audio track + timeline (who speaks when) + subtitles.
 
@@ -90,7 +134,7 @@ def dialogue_to_speech(lines: list[dict], gap: float = 0.35, output: str = "") -
     return V.dialogue(lines, gap, output or None)
 
 
-@mcp.tool()
+@tool()
 def lipsync_from_audio(audio: str, fps: int = 24, sensitivity: float = 1.0, output: str = "") -> dict:
     """Analyse speech audio -> mouth-shape cues JSON (Rhubarb-compatible letters A-G,X plus per-frame shapes).
     Works for any language. Use it in scenes (layer.lipsync) or in other tools (After Effects, Blender, Moho)."""
@@ -98,7 +142,7 @@ def lipsync_from_audio(audio: str, fps: int = 24, sensitivity: float = 1.0, outp
 
 
 # ======================================================================= animation
-@mcp.tool()
+@tool()
 def list_presets() -> dict:
     """All motion presets, camera moves, transitions, voice effects, particles, styles and the scene schema."""
     return {
@@ -148,7 +192,7 @@ keys [{t,x,y,rot,scale,opacity,depth,ease}], motion (preset or list), enter/exit
 shadow, fixed (ignore camera), blend:'add'. Motion item: {preset, amount, speed, phase, start, end, when:'talking'}."""
 
 
-@mcp.tool()
+@tool()
 def render_scene(scene: dict | str, output: str = "", format: str = "mp4", subtitles: str = "",
                  quality: str = "high", start: float = 0.0, end: float | None = None) -> dict:
     """Render a 2D / 2.5D scene (dict or path to scene .json) to mp4 | webm | mov (alpha) | gif | png frames.
@@ -156,16 +200,16 @@ def render_scene(scene: dict | str, output: str = "", format: str = "mp4", subti
     return R.render(scene, output or None, format, subtitles or None, quality, start, end)
 
 
-@mcp.tool(structured_output=False)
+@tool(structured_output=False)
 def preview_scene(scene: dict | str, times: list[float] | None = None):
     """Render still frames (default: start, middle, end) so you can check layout before a full render.
     Returns the image(s) so you can see them."""
     paths = R.preview(scene, times)
     sheet = R.contact_sheet(paths) if len(paths) > 1 else paths[0]
-    return [json.dumps({"frames": paths, "sheet": sheet}), _preview_image(sheet)]
+    return [json.dumps(_add_urls({"frames": paths, "sheet": sheet})), _preview_image(sheet)]
 
 
-@mcp.tool()
+@tool()
 def talking_character(image: str, text: str = "", audio: str = "", provider: str = "edge", voice: str = "",
                       style: str = "", effect: str = "none", rate: float = 1.0,
                       mouth: dict | None = None, mouths: dict | None = None, eyes: list[dict] | None = None,
@@ -223,7 +267,7 @@ def talking_character(image: str, text: str = "", audio: str = "", provider: str
     return res
 
 
-@mcp.tool()
+@tool()
 def photo_to_25d(image: str, move: str = "dolly_in", depth: str = "auto", duration: float = 5.0, amount: float = 1.0,
                  width: int = 1080, height: int = 1920, fps: int = 30, invert_depth: bool = False, loop: bool = False,
                  audio: str = "", output: str = "") -> dict:
@@ -236,7 +280,7 @@ def photo_to_25d(image: str, move: str = "dolly_in", depth: str = "auto", durati
 
 
 # ======================================================================= finishing
-@mcp.tool()
+@tool()
 def compose_video(video: str, voice: str = "", music: str = "", music_volume: float = 0.18, duck: bool = True,
                   subtitles: str = "", subtitle_style: dict | None = None, platform: str = "", fit: str = "cover",
                   keep_original_audio: bool = True, output: str = "") -> dict:
@@ -248,14 +292,14 @@ def compose_video(video: str, voice: str = "", music: str = "", music_volume: fl
                      platform or None, fit, keep_original_audio, output or None)
 
 
-@mcp.tool()
+@tool()
 def join_clips(clips: list[str], transition: str = "fade", transition_duration: float = 0.5, output: str = "") -> dict:
     """Join clips with transitions (fade, fadeblack, wipeleft, slideleft, circleopen, dissolve, zoomin, cut, ...)."""
     return C.concat(clips, transition, transition_duration, output or None)
 
 
 # ======================================================================= prompts for other AIs
-@mcp.tool()
+@tool()
 def motion_prompt(subject: str, action: str = "idle", style: str = "2d_cartoon", camera: str = "static",
                   setting: str = "", mood: str = "", duration: int = 6, aspect: str = "9:16", dialogue: str = "",
                   language: str = "", extra: str = "", platform: str = "meta_ai") -> dict:
@@ -267,14 +311,14 @@ def motion_prompt(subject: str, action: str = "idle", style: str = "2d_cartoon",
                             extra, platform)
 
 
-@mcp.tool()
+@tool()
 def character_sheet_prompt(name: str, description: str, style: str = "2d_cartoon", outfit: str = "",
                            palette: str = "") -> dict:
     """Prompts for a consistent character: turnaround sheet + separated puppet parts + mouth set for lip-sync."""
     return PR.character_sheet_prompt(name, description, style, outfit, palette)
 
 
-@mcp.tool()
+@tool()
 def storyboard(script: str, style: str = "2d_cartoon", aspect: str = "9:16", shot_seconds: int = 5) -> dict:
     """Split a script (Bangla or English) into shots with a camera move and ready video prompt per shot."""
     return PR.storyboard(script, style, aspect, shot_seconds)
@@ -283,9 +327,14 @@ def storyboard(script: str, style: str = "2d_cartoon", aspect: str = "9:16", sho
 def main() -> None:
     ap = argparse.ArgumentParser(description="motion-voice MCP server")
     ap.add_argument("--http", action="store_true", help="serve streamable HTTP instead of stdio")
+    ap.add_argument("--cloud", action="store_true", help="HTTP + token + file downloads + upload page (for hosting online)")
     ap.add_argument("--host", default=os.environ.get("MOTIONVOICE_HOST", "127.0.0.1"))
-    ap.add_argument("--port", type=int, default=int(os.environ.get("MOTIONVOICE_PORT", "8765")))
+    ap.add_argument("--port", type=int, default=int(os.environ.get("PORT", os.environ.get("MOTIONVOICE_PORT", "8765"))))
     a = ap.parse_args()
+    if a.cloud:
+        from .cloud import serve
+        serve(mcp, a.host if a.host != "127.0.0.1" else "0.0.0.0", a.port)
+        return
     if not a.http:
         mcp.run()
         return

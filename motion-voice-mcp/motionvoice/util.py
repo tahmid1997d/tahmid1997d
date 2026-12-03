@@ -97,3 +97,54 @@ def find_font(preferred: str | None = None) -> str | None:
             if w.lower().replace(" ", "") in n.replace(" ", "") and n.endswith((".ttf", ".otf", ".ttc")):
                 return p
     return None
+
+
+# ---------------------------------------------------------------- cloud helpers
+def public_base() -> str | None:
+    """Base URL where this server is reachable (cloud mode), e.g. https://me-motionvoice.hf.space"""
+    u = os.environ.get("PUBLIC_URL") or (f"https://{os.environ['SPACE_HOST']}" if os.environ.get("SPACE_HOST") else "")
+    return u.rstrip("/") or None
+
+
+def file_url(path: str | Path) -> str | None:
+    base = public_base()
+    if not base:
+        return None
+    try:
+        rel = Path(path).resolve().relative_to(output_dir().resolve())
+    except ValueError:
+        return None
+    tok = os.environ.get("MOTIONVOICE_TOKEN", "")
+    prefix = f"/{tok}" if tok else ""
+    from urllib.parse import quote
+    return f"{base}{prefix}/files/{quote(rel.as_posix())}"
+
+
+def resolve_input(v: str) -> str:
+    """Accept local paths, http(s) URLs (downloaded once) or names of files in the output folder / uploads."""
+    if not isinstance(v, str) or not v or v.startswith("#"):
+        return v
+    if v.startswith(("http://", "https://")):
+        import hashlib
+        import urllib.request
+        from urllib.parse import unquote, urlparse
+        # our own /files/ links -> local file
+        if "/files/" in v and public_base() and v.startswith(public_base()):
+            local = output_dir() / unquote(v.split("/files/", 1)[1])
+            if local.exists():
+                return str(local)
+        name = Path(unquote(urlparse(v).path)).name or "download"
+        dst = output_dir() / "inputs" / f"{hashlib.sha1(v.encode()).hexdigest()[:10]}_{name}"
+        if not dst.exists():
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            req = urllib.request.Request(v, headers={"User-Agent": "Mozilla/5.0 motion-voice-mcp"})
+            with urllib.request.urlopen(req, timeout=120) as r, open(dst, "wb") as f:
+                shutil.copyfileobj(r, f)
+        return str(dst)
+    p = Path(v).expanduser()
+    if p.exists():
+        return str(p)
+    for cand in (output_dir() / v, output_dir() / "uploads" / v):
+        if cand.exists():
+            return str(cand)
+    return v
