@@ -8,7 +8,7 @@ echo.
 where python >nul 2>nul
 if errorlevel 1 (
   echo [1/4] Installing Python...
-  winget install -e --id Python.Python.3.12 --accept-source-agreements --accept-package-agreements
+  winget install -e --id Python.Python.3.12 --source winget --accept-source-agreements --accept-package-agreements
   echo.
   echo Python installed. CLOSE this window and double-click install-windows.bat AGAIN.
   pause
@@ -19,7 +19,7 @@ if errorlevel 1 (
 where ffmpeg >nul 2>nul
 if errorlevel 1 (
   echo [2/4] Installing ffmpeg...
-  winget install -e --id Gyan.FFmpeg --accept-source-agreements --accept-package-agreements
+  winget install -e --id Gyan.FFmpeg --source winget --accept-source-agreements --accept-package-agreements
 ) else (
   echo [2/4] ffmpeg found.
 )
