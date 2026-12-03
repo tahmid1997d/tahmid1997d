@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "motion-voice-mcp"
+version = "0.1.0"
+description = "Free voice (TTS), 2D / 2.5D animation, lip-sync and motion tools as an MCP server for any AI client"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+  "mcp>=1.10",
+  "edge-tts>=6.1",
+  "pillow>=10",
+  "numpy>=1.24",
+]
+
+[project.optional-dependencies]
+offline = ["piper-tts>=1.2"]
+
+[project.scripts]
+motion-voice-mcp = "motionvoice.server:main"
+
+[tool.setuptools]
+packages = ["motionvoice"]

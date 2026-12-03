@@ -1,0 +1,26 @@
+{
+  "width": 1080, "height": 1920, "fps": 30, "duration": "auto",
+  "audio": "assets/hello.mp3",
+  "subtitles": "assets/hello.srt",
+  "subtitle_style": {"font": "Noto Sans Bengali", "size": 0.04},
+  "background": "#ffd9a8",
+  "camera": {"preset": "truck_dolly", "amount": 1.0, "focus": 1.0, "aperture": 4},
+  "post": {"vignette": 0.35, "grain": 0.02},
+  "layers": [
+    {"id": "sky", "src": "assets/sky.png", "x": 0.5, "y": 0.5, "height": 1.25, "depth": 8},
+    {"id": "hills", "src": "assets/hills.png", "x": 0.5, "y": 0.72, "width": 1.5, "depth": 4},
+    {"id": "tree1", "src": "assets/tree.png", "x": 0.18, "y": 0.8, "height": 0.3, "anchor": [0.5, 1], "depth": 2.5, "motion": {"preset": "leaf", "amount": 0.3}},
+    {"id": "ground", "src": "assets/ground.png", "x": 0.5, "y": 1.02, "width": 1.6, "anchor": [0.5, 1], "depth": 1.4},
+    {"type": "particles", "kind": "petals", "count": 40, "depth_range": [0.6, 5], "z": 1.2, "speed": 0.8},
+    {"id": "kid", "src": "assets/kid.png", "x": 0.5, "y": 0.93, "height": 0.42, "anchor": [0.5, 1], "depth": 1.0,
+     "motion": "idle", "enter": {"type": "drop", "duration": 0.9}, "shadow": true,
+     "talk_audio": "assets/hello.mp3", "talk_motion": true,
+     "mouth": {"x": 0.5, "y": 0.41, "width": 0.16},
+     "blink": {"eyes": [{"x": 0.383, "y": 0.272, "r": 0.055, "ry": 0.065}, {"x": 0.617, "y": 0.272, "r": 0.055, "ry": 0.065}], "color": "#f2c39b"}},
+    {"id": "tree2", "src": "assets/tree.png", "x": 0.95, "y": 1.05, "height": 0.5, "anchor": [0.5, 1], "depth": 0.6, "motion": {"preset": "leaf", "amount": 0.4}},
+    {"id": "bird", "type": "shape", "shape": "triangle", "w": 0.05, "fill": "#333344", "depth": 3, "motion": "wave",
+     "path": {"points": [[-0.1, 0.25], [0.4, 0.18], [1.1, 0.28]], "duration": 4, "loop": true, "ease": "linear"}},
+    {"type": "text", "text": "চলো খেলি!", "font": "Noto Sans Bengali", "size": 0.06, "color": "#ffffff", "stroke": 8,
+     "stroke_color": "#e4572e", "x": 0.5, "y": 0.1, "fixed": true, "enter": "pop", "motion": {"preset": "pulse", "amount": 0.4, "speed": 0.8}}
+  ]
+}

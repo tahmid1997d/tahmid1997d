@@ -1,3 +1,8 @@
 node_modules/
 product-video/out/
 product-video/public/3d/
+
+# motion-voice-mcp
+*.egg-info/
+__pycache__/
+motionvoice-output/
