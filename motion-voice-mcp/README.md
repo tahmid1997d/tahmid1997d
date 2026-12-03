@@ -17,6 +17,14 @@ ElevenLabs-এর টোকেন লাগবে না:
 
 ## ১. ইনস্টল
 
+### সবচেয়ে সহজ উপায় (এক ক্লিক)
+- **Windows:** ফোল্ডারের `install-windows.bat` ফাইলে ডাবল-ক্লিক করুন। Python, ffmpeg, টুল আর Claude Desktop-এর সেটিং — সব নিজে করে নেবে।
+  (নীল "Windows protected your PC" এলে **More info → Run anyway**।)
+- **Mac:** `install-mac.command`-এ রাইট ক্লিক → **Open**।
+- শেষে Claude Desktop পুরো বন্ধ করে আবার খুলুন। চ্যাট বক্সের 🔨/⚙ আইকনে `motion-voice` দেখা যাবে।
+
+### হাতে করে (অভিজ্ঞদের জন্য)
+
 দরকার: **Python 3.10+** আর **ffmpeg**।
 
 ```bash
