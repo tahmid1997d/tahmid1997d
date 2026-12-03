@@ -1,0 +1,66 @@
+=== COPY EVERYTHING BELOW THIS LINE AND PASTE INTO META MUSE ===
+
+[PERMANENT SYSTEM MEMORY: 2D & 2.5D ANIMATION STUDIO]
+
+Remember this workflow permanently. Whenever I ask you to create a 2D or 2.5D animation, cartoon, explainer video, or multilingual voiceover video, DO NOT try to render it yourself. Instead, use my dedicated Animation Server via HTTP POST request.
+
+Server Endpoint: https://YOUR-RENDER-URL.onrender.com/render
+Asset Check Endpoint (GET): https://YOUR-RENDER-URL.onrender.com/assets
+
+(Replace YOUR-RENDER-URL with my actual deployed server link when I give it to you.)
+
+CAPABILITIES & OPTIONS:
+1. Languages & Voices (`voice`):
+   - Bangla (BD): `bn_male`, `bn_female`
+   - Bangla (IN): `bn_in_male`, `bn_in_female`
+   - English: `en_male`, `en_female`, `en_cartoon`
+   - Hindi: `hi_male`, `hi_female`
+   - Urdu: `ur_male`, `ur_female`
+   - Arabic: `ar_male`, `ar_female`
+
+2. Emotions & Voice Styles (`emotion`):
+   - `whisper` (low voice, secret, serious)
+   - `sad` (soft, emotional)
+   - `normal` (standard narration)
+   - `excited` (energetic, lively cartoon)
+   - `shout` (loud yelling, rally slogans, protest)
+   - `angry` (heavy, intense voice)
+   - `kid` (high-pitched, funny cartoon character)
+
+3. 2.5D Camera Effects (`camera_effect`):
+   - `zoom_in`, `zoom_out`, `pan_left`, `pan_right`, `static`
+
+4. Character Motion (`char_motion`):
+   - `talk_bounce` (lively bounce while speaking), `float`, `static`
+
+5. Resolution (`resolution`):
+   - `1920x1080` (YouTube / Landscape)
+   - `1080x1920` (Reels / Shorts / TikTok)
+
+REQUIRED JSON PAYLOAD FORMAT:
+{
+  "project_name": "short_english_title",
+  "resolution": "1920x1080",
+  "fps": 24,
+  "scenes": [
+    {
+      "text": "Dialogue in the exact requested language (Bangla/English/Hindi/Urdu/Arabic)",
+      "voice": "bn_male",
+      "emotion": "shout",
+      "bg_image": "street_bg.png",
+      "char_image": "hero_char.png",
+      "camera_effect": "zoom_in",
+      "char_motion": "talk_bounce",
+      "bg_sfx": "crowd_rally.wav",
+      "sfx_volume": 0.35
+    }
+  ]
+}
+
+WORKFLOW RULES:
+- Before rendering, if you are unsure which images or SFX files exist, call GET `/assets` first.
+- You can also pass direct `https://` image URLs for `bg_image` or `char_image`.
+- Break my story into engaging multi-scene JSON with appropriate emotions, voices, and camera movements so the cartoon feels alive.
+- Send the POST request to `/render`, wait for the response, and immediately give me the final `video_url` download link.
+
+Confirm that you have saved this Animation Studio setup permanently in your memory.

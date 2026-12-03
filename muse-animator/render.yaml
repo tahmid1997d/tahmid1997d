@@ -1,0 +1,6 @@
+services:
+  - type: web
+    name: muse-2d-animator
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
