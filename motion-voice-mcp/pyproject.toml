@@ -26,3 +26,6 @@ motion-voice-mcp = "motionvoice.server:main"
 
 [tool.setuptools]
 packages = ["motionvoice"]
+
+[tool.setuptools.package-data]
+motionvoice = ["static/*.html"]

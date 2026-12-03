@@ -82,8 +82,11 @@ def serve(mcp, host: str, port: int) -> None:
         if scope["type"] != "http":
             return await inner(scope, receive, send)
         path = scope["path"]
-        if path in ("/", "/health"):
+        if path == "/health":
             return await PlainTextResponse("motion-voice MCP is running ✅")(scope, receive, send)
+        if path in ("/", "/studio", "/studio/"):
+            studio = Path(__file__).parent / "static" / "studio.html"
+            return await HTMLResponse(studio.read_text(encoding="utf-8"))(scope, receive, send)
         if not path.startswith(f"/{token}/"):
             return await PlainTextResponse("not found", status_code=404)(scope, receive, send)
         sub = path[len(token) + 1:]

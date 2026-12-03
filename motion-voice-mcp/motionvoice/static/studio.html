@@ -1,0 +1,545 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Motion Voice Studio</title>
+<style>
+/* Browser-only animation studio: no install, no server. Voice (Gemini / your audio / mic / browser voice),
+   automatic lip-sync, 2D characters, 2.5D parallax backgrounds, motion, camera, particles, subtitles, video export. */
+:root{--bg:#10151c;--panel:#18212b;--line:#2a3846;--ink:#e9eff5;--muted:#9fb1c2;--acc:#ff5c8a;--acc2:#3fb6ff}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Noto Sans Bengali","Hind Siliguri","Nirmala UI",system-ui,sans-serif}
+header{padding:14px max(4vw,16px);display:flex;gap:12px;align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+header h1{font-size:22px;margin:0;letter-spacing:-.01em}
+header span{color:var(--muted);font-size:13px}
+main{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;padding:16px max(4vw,16px) 40px}
+@media(min-width:960px){main{grid-template-columns:minmax(300px,440px) minmax(0,1fr)}}
+.stage{position:sticky;top:8px;align-self:start;display:flex;flex-direction:column;gap:10px;align-items:center}
+@media(max-width:959px){.stage{position:static}}
+canvas{width:100%;max-height:72vh;object-fit:contain;background:#000;border-radius:14px;display:block}
+.row{display:flex;gap:8px;flex-wrap:wrap;width:100%}
+button{font:inherit;font-weight:600;border:0;border-radius:10px;padding:10px 14px;background:var(--line);color:var(--ink);cursor:pointer;min-height:44px}
+button.main{background:var(--acc);color:#fff}button.alt{background:var(--acc2);color:#04131f}
+button:disabled{opacity:.5;cursor:wait}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px}
+.panel h2{font-size:16px;margin:0 0 10px}
+label{display:block;font-size:13px;color:var(--muted);margin:8px 0 4px}
+input,select,textarea{width:100%;font:inherit;font-size:16px;background:#0d1218;color:var(--ink);border:1px solid var(--line);border-radius:9px;padding:9px}
+textarea{min-height:90px;resize:vertical}
+#scene{min-height:220px;font-family:ui-monospace,Consolas,monospace;font-size:13px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+#status{font-size:14px;color:var(--muted);min-height:1.5em;text-align:center}
+#status.err{color:#ff8a8a}
+.hint{font-size:13px;color:var(--muted)}
+a{color:var(--acc2)}
+details summary{cursor:pointer;font-weight:600}
+</style>
+</head>
+<body>
+<header><h1>🎬 Motion Voice Studio</h1><span>ইনস্টল ছাড়া, ব্রাউজারেই — ভয়েস, লিপসিঙ্ক, 2D/2.5D অ্যানিমেশন, ভিডিও</span></header>
+<main>
+ <section class="stage">
+  <canvas id="cv" width="1080" height="1920"></canvas>
+  <div class="row">
+   <button class="main" id="btnPlay">▶ প্লে</button>
+   <button class="alt" id="btnRec">⏺ ভিডিও বানাও</button>
+   <button id="btnStop">⏹ থামাও</button>
+  </div>
+  <div id="status">তৈরি। নিচের সিন কোড বদলে "সিন প্রয়োগ" চাপুন।</div>
+  <a id="dl" hidden download>⬇ ভিডিও ডাউনলোড</a>
+ </section>
+
+ <section>
+  <div class="panel">
+   <h2>১. সিন কোড (Muse / যেকোনো AI এটা লিখে দেবে)</h2>
+   <textarea id="scene" spellcheck="false"></textarea>
+   <div class="row" style="margin-top:8px">
+    <button class="main" id="btnApply">সিন প্রয়োগ</button>
+    <button id="btnExample">উদাহরণ ২ (দুই চরিত্র)</button>
+    <button id="btnCopy">কোড কপি</button>
+   </div>
+   <p class="hint">ভুল থাকলে নিচে লাল লেখায় বলবে কোথায় ভুল। Muse-কে সেটা দেখালে সে ঠিক করে দেবে।</p>
+  </div>
+
+  <div class="panel">
+   <h2>২. ভয়েস</h2>
+   <label for="vsrc">ভয়েস কোথা থেকে</label>
+   <select id="vsrc">
+    <option value="gemini">Gemini AI ভয়েস (সবচেয়ে ভালো, ফ্রি key লাগে)</option>
+    <option value="upload">আমার অডিও ফাইল (যেকোনো AI ভয়েস/নিজের রেকর্ড)</option>
+    <option value="mic">মাইকে এখনই রেকর্ড</option>
+    <option value="browser">ব্রাউজারের ভয়েস (শুধু প্রিভিউ, ভিডিওতে শব্দ যাবে না)</option>
+   </select>
+   <div id="gemBox">
+    <label for="gkey">Gemini API key — <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">এখান থেকে ফ্রি নিন</a> (শুধু আপনার ব্রাউজারে থাকে)</label>
+    <input id="gkey" type="password" autocomplete="off" placeholder="AIza...">
+   </div>
+   <div id="upBox" hidden>
+    <label for="afile">অডিও ফাইল (mp3/wav/m4a) — প্রথম চরিত্রের মুখে বসবে</label>
+    <input id="afile" type="file" accept="audio/*">
+   </div>
+   <div id="micBox" hidden>
+    <div class="row" style="margin-top:8px"><button id="btnMic">🎙 রেকর্ড শুরু</button><span class="hint" id="micInfo"></span></div>
+   </div>
+  </div>
+
+  <div class="panel">
+   <h2>৩. নিজের ছবি</h2>
+   <div class="grid2">
+    <div><label for="cfile">চরিত্রের ছবি (PNG, পেছন স্বচ্ছ হলে ভালো)</label><input id="cfile" type="file" accept="image/*"></div>
+    <div><label for="bfile">ব্যাকগ্রাউন্ড ছবি</label><input id="bfile" type="file" accept="image/*"></div>
+   </div>
+   <p class="hint">চরিত্রের ছবি দিলে প্রথম চরিত্রে বসবে। তারপর <b>"মুখ বসাও"</b> চেপে ক্যানভাসে চরিত্রের মুখের উপর ট্যাপ করুন, <b>"চোখ বসাও"</b> চেপে দুই চোখে ট্যাপ করুন।</p>
+   <div class="row"><button id="btnMouth">👄 মুখ বসাও</button><button id="btnEyes">👀 চোখ বসাও</button></div>
+  </div>
+
+  <details class="panel">
+   <summary>সিন কোডের নিয়ম (Muse-কে এটাও দিতে পারেন)</summary>
+   <pre class="hint" style="white-space:pre-wrap" id="docs"></pre>
+  </details>
+ </section>
+</main>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const cv = $('cv'), ctx = cv.getContext('2d');
+const status = (m, err) => { $('status').textContent = m; $('status').className = err ? 'err' : ''; };
+
+/* ------------------------------------------------------------------ examples */
+const EX1 = {
+  aspect: "9:16",
+  title: "টুটুলের গল্প",
+  background: { preset: "village" },
+  particles: "petals",
+  camera: "dolly_in",
+  characters: [
+    { id: "tutul", builtin: "boy", x: 0.5, y: 0.93, height: 0.5, motion: "idle", skin: "#e8b98f", hair: "#2b1a10", shirt: "#2f8fdd" }
+  ],
+  lines: [
+    { character: "tutul", text: "আসসালামু আলাইকুম! আমার নাম টুটুল।", voice: "Puck", style: "Say cheerfully like an 8 year old Bangladeshi boy" },
+    { character: "tutul", text: "আজ আমরা গ্রামে ঘুরতে যাবো!", voice: "Puck", style: "excited", motion: "jump" }
+  ],
+  subtitles: true
+};
+const EX2 = {
+  aspect: "9:16",
+  title: "মিনা ও রাজু",
+  background: { preset: "night" },
+  particles: "fireflies",
+  camera: "orbit",
+  characters: [
+    { id: "mina", builtin: "girl", x: 0.3, y: 0.93, height: 0.45, motion: "idle", skin: "#e2b08a", hair: "#1c120c", shirt: "#e84d8a" },
+    { id: "raju", builtin: "boy", x: 0.72, y: 0.93, height: 0.48, motion: "idle", skin: "#d9a479", hair: "#24160d", shirt: "#3aa76d", flip: true }
+  ],
+  lines: [
+    { character: "mina", text: "ভাইয়া, দেখো কত জোনাকি!", voice: "Leda", style: "amazed little girl" },
+    { character: "raju", text: "হ্যাঁ মিনা, চলো গুনে দেখি।", voice: "Puck", style: "friendly older brother", motion: "nod" },
+    { character: "mina", text: "এক, দুই, তিন... অনেক!", voice: "Leda", style: "giggling", motion: "jump" }
+  ],
+  subtitles: true
+};
+
+const DOCS = `{
+ "aspect": "9:16" | "1:1" | "16:9",
+ "title": "উপরের লেখা (ঐচ্ছিক)",
+ "background": {"preset": "village|night|city|beach|classroom|sky|forest"} | {"gradient": ["#hex","#hex"]} | {"image": "https://..."},
+ "particles": "none|petals|snow|rain|fireflies|stars|confetti|bubbles|leaves",
+ "camera": "static|dolly_in|dolly_out|pan_left|pan_right|orbit|zoom_in|handheld",
+ "characters": [
+   {"id": "নাম", "builtin": "boy|girl|man|woman|grandpa|grandma|cat",   // অথবা "image": "https://...png"
+    "x": 0.5, "y": 0.93, "height": 0.5, "flip": false,
+    "skin": "#e8b98f", "hair": "#2b1a10", "shirt": "#2f8fdd",
+    "motion": "idle|bounce|sway|float|walk|jump|dance|nod|wave|excited",
+    "mouth": {"x":0.5,"y":0.6,"w":0.14}, "eyes": [{"x":0.4,"y":0.4,"r":0.04},{"x":0.6,"y":0.4,"r":0.04}]  // শুধু image চরিত্রে
+   }
+ ],
+ "lines": [
+   {"character": "নাম", "text": "বাংলা সংলাপ", "voice": "Puck|Kore|Leda|Charon|Zephyr|Fenrir|Aoede|Orus",
+    "style": "how to speak, e.g. cheerful kid", "motion": "jump (এই লাইনে বিশেষ নড়াচড়া, ঐচ্ছিক)", "pause": 0.4}
+ ],
+ "subtitles": true
+}
+মাপ: x,y,height সব ক্যানভাসের ভগ্নাংশ (0–1)। y হলো চরিত্রের পায়ের জায়গা।`;
+$('docs').textContent = DOCS;
+
+/* ------------------------------------------------------------------ state */
+let scene = null, chars = [], bgImg = null, userCharImg = null, userAudio = null, micAudio = null;
+let audioCtx = null, playing = null, recorder = null, pickMode = null, eyePicks = [];
+const voiceCache = new Map();
+try { $('gkey').value = localStorage.getItem('mv_gkey') || ''; } catch (e) {}
+$('gkey').addEventListener('change', () => { try { localStorage.setItem('mv_gkey', $('gkey').value.trim()); } catch (e) {} });
+
+/* ------------------------------------------------------------------ helpers */
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const ease = t => t < .5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
+function noise(t, s) { const i = Math.floor(t), f = t - i, r = n => { const x = Math.sin((n + s * 99) * 127.1) * 43758.5453; return (x - Math.floor(x)) * 2 - 1; }; const u = f * f * (3 - 2 * f); return r(i) + (r(i + 1) - r(i)) * u; }
+function loadImg(src) { return new Promise((ok, no) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = () => no(new Error('ছবি লোড হয়নি: ' + src)); i.src = src; }); }
+function shade(hex, k) { const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = n >> 8 & 255, b = n & 255; const f = v => clamp(Math.round(k < 0 ? v * (1 + k) : v + (255 - v) * k), 0, 255); return `rgb(${f(r)},${f(g)},${f(b)})`; }
+
+/* ------------------------------------------------------------------ scene loading */
+async function applyScene(obj) {
+  const s = typeof obj === 'string' ? JSON.parse(obj) : obj;
+  if (!Array.isArray(s.characters) || !s.characters.length) throw new Error('"characters" এ অন্তত একটা চরিত্র লাগবে');
+  const [aw, ah] = { '9:16': [1080, 1920], '1:1': [1080, 1080], '16:9': [1920, 1080] }[s.aspect || '9:16'] || [1080, 1920];
+  cv.width = aw; cv.height = ah;
+  bgImg = null;
+  if (s.background && s.background.image) bgImg = await loadImg(s.background.image);
+  chars = [];
+  for (const [i, c] of s.characters.entries()) {
+    const ch = Object.assign({ x: 0.5, y: 0.93, height: 0.5, motion: 'idle', skin: '#e8b98f', hair: '#2b1a10', shirt: '#2f8fdd' }, c);
+    ch.id = ch.id || 'c' + i;
+    if (ch.image) ch.img = await loadImg(ch.image);
+    if (i === 0 && userCharImg) { ch.img = userCharImg; ch.builtin = null; }
+    if (ch.img) { ch.mouth = ch.mouth || { x: 0.5, y: 0.62, w: 0.14 }; ch.eyes = ch.eyes || []; }
+    ch.level = 0; ch.shape = 'rest'; ch.seed = i * 7 + 3; ch.extra = null;
+    chars.push(ch);
+  }
+  for (const l of s.lines || []) if (!chars.find(c => c.id === l.character)) throw new Error(`লাইনের "character": "${l.character}" নামে কোনো চরিত্র নেই`);
+  scene = s;
+  if (bgImg === null && $('bfile').files[0]) bgImg = await loadImg(URL.createObjectURL($('bfile').files[0]));
+}
+
+/* ------------------------------------------------------------------ backgrounds (2.5D layers) */
+function drawBackground(t, cam) {
+  const W = cv.width, H = cv.height, bg = (scene && scene.background) || { preset: 'village' };
+  const lay = (depth, fn) => { ctx.save(); const k = 1 / depth; ctx.translate(W / 2, H / 2); ctx.scale(1 + (cam.z - 1) * k, 1 + (cam.z - 1) * k); ctx.translate(-W / 2 - cam.x * W * k, -H / 2 - cam.y * H * k); fn(); ctx.restore(); };
+  if (bgImg) { lay(3, () => { const s = Math.max(W / bgImg.width, H / bgImg.height) * 1.12; ctx.drawImage(bgImg, (W - bgImg.width * s) / 2, (H - bgImg.height * s) / 2, bgImg.width * s, bgImg.height * s); }); return; }
+  if (bg.gradient) { const g = ctx.createLinearGradient(0, 0, 0, H); bg.gradient.forEach((c, i) => g.addColorStop(i / Math.max(1, bg.gradient.length - 1), c)); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); return; }
+  const P = {
+    village: { sky: ['#ffb27d', '#ffd9a0', '#bfe3f2'], sun: '#fff1b8', far: '#7aa37c', mid: '#5e9663', ground: '#8cc062', tree: '#3f8a4a', extra: 'huts' },
+    night: { sky: ['#0b1030', '#1c2a5c', '#3b4f86'], sun: '#f4f1d0', far: '#1f3550', mid: '#183046', ground: '#21404a', tree: '#122a33', extra: 'stars' },
+    city: { sky: ['#ff9a8b', '#ffc6a5', '#a7d8f0'], sun: '#fff0c0', far: '#8f9fb8', mid: '#6d7d97', ground: '#9aa3ad', tree: '#4c8a5a', extra: 'buildings' },
+    beach: { sky: ['#7fd3ff', '#bfeaff', '#fff1d6'], sun: '#fff7c2', far: '#2f9fd1', mid: '#46b6e0', ground: '#f2d49b', tree: '#3c9a52', extra: 'palms' },
+    classroom: { sky: ['#f6e7c8', '#f3dfb8', '#ead2a2'], sun: null, far: '#2e5d4b', mid: '#2e5d4b', ground: '#b98a5b', tree: '#6b4a2c', extra: 'board' },
+    sky: { sky: ['#6ec6ff', '#a6dcff', '#e8f6ff'], sun: '#fffbe0', far: '#ffffff', mid: '#ffffff', ground: null, tree: null, extra: 'clouds' },
+    forest: { sky: ['#a8e0b0', '#d6f2c9', '#f3fbe8'], sun: '#fffbd0', far: '#4f8f5f', mid: '#2f6f45', ground: '#5d8c3e', tree: '#1f5532', extra: 'trees' }
+  }[bg.preset || 'village'] || null;
+  if (!P) throw new Error('অজানা background preset: ' + bg.preset);
+  const g = ctx.createLinearGradient(0, 0, 0, H); P.sky.forEach((c, i) => g.addColorStop(i / (P.sky.length - 1), c)); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  lay(8, () => {
+    if (P.extra === 'stars') for (let i = 0; i < 120; i++) { const x = (Math.sin(i * 91.7) * .5 + .5) * W * 1.3 - W * .15, y = (Math.sin(i * 47.3) * .5 + .5) * H * .55; ctx.globalAlpha = .4 + .6 * (Math.sin(t * 3 + i) * .5 + .5); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, 2 + (i % 3), 0, 7); ctx.fill(); }
+    ctx.globalAlpha = 1;
+    if (P.sun) { ctx.fillStyle = P.sun; ctx.beginPath(); ctx.arc(W * .68, H * .3, W * .12, 0, 7); ctx.fill(); }
+    if (P.extra === 'clouds' || P.extra === 'village') for (let i = 0; i < 5; i++) cloud(((i * .27 + t * .006) % 1.3 - .15) * W, H * (.12 + i * .07), W * (.12 + i % 2 * .05));
+  });
+  if (P.extra === 'board') { ctx.fillStyle = P.far; ctx.fillRect(W * .1, H * .18, W * .8, H * .28); ctx.strokeStyle = '#7a5532'; ctx.lineWidth = W * .02; ctx.strokeRect(W * .1, H * .18, W * .8, H * .28); }
+  if (P.ground) {
+    lay(5, () => hills(P.far, H * .58, .9, 1));
+    lay(3, () => { hills(P.mid, H * .66, 1.2, 2); if (P.extra === 'buildings') for (let i = 0; i < 9; i++) { ctx.fillStyle = shade(P.far, -.2 - (i % 3) * .1); const bw = W * .14, bh = H * (.16 + (i * 37 % 10) / 50); ctx.fillRect(-W * .2 + i * W * .17, H * .66 - bh, bw, bh); ctx.fillStyle = 'rgba(255,240,180,.7)'; for (let r = 0; r < 6; r++) for (let q = 0; q < 3; q++) ctx.fillRect(-W * .2 + i * W * .17 + bw * (.15 + q * .28), H * .66 - bh + bh * (.08 + r * .14), bw * .14, bh * .06); } });
+    lay(1.6, () => {
+      ctx.fillStyle = P.ground; ctx.beginPath(); ctx.ellipse(W / 2, H * 1.18, W * 1.4, H * .42, 0, 0, 7); ctx.fill();
+      if (P.extra === 'huts' || P.extra === 'village') { hut(W * .12, H * .8, W * .16); hut(W * .86, H * .79, W * .13); }
+      if (P.tree && P.extra !== 'board') { tree(W * .05, H * .82, H * .2, P.tree, t); tree(W * .96, H * .84, H * .24, P.tree, t + 1); }
+      if (P.extra === 'palms') { palm(W * .08, H * .83, H * .28, t); palm(W * .93, H * .85, H * .24, t + 2); }
+      if (P.extra === 'trees') for (let i = 0; i < 6; i++) tree(W * (-.05 + i * .22), H * (.78 + (i % 2) * .03), H * (.22 + (i % 3) * .04), P.tree, t + i);
+    });
+  }
+}
+function cloud(x, y, r) { ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.beginPath(); ctx.arc(x, y, r * .5, 0, 7); ctx.arc(x + r * .5, y - r * .15, r * .45, 0, 7); ctx.arc(x + r, y, r * .4, 0, 7); ctx.fill(); }
+function hills(c, base, amp, seed) { const W = cv.width, H = cv.height; ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(-W * .3, H); for (let x = -W * .3; x <= W * 1.3; x += W / 40) ctx.lineTo(x, base - Math.sin(x / W * 4 + seed) * H * .04 * amp - Math.sin(x / W * 9 + seed * 2) * H * .015); ctx.lineTo(W * 1.3, H); ctx.fill(); }
+function tree(x, y, h, c, t) { ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin(t * .8) * .03); ctx.fillStyle = '#6b4a2c'; ctx.fillRect(-h * .05, -h * .5, h * .1, h * .5); ctx.fillStyle = c; ctx.beginPath(); ctx.arc(0, -h * .62, h * .3, 0, 7); ctx.arc(-h * .2, -h * .5, h * .2, 0, 7); ctx.arc(h * .2, -h * .5, h * .2, 0, 7); ctx.fill(); ctx.restore(); }
+function palm(x, y, h, t) { ctx.save(); ctx.translate(x, y); ctx.strokeStyle = '#8a5a2b'; ctx.lineWidth = h * .05; ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(h * .1, -h * .5, 0, -h); ctx.stroke(); ctx.translate(0, -h); ctx.fillStyle = '#2f8f45'; for (let i = 0; i < 6; i++) { ctx.save(); ctx.rotate(i * 1.05 + Math.sin(t) * .05); ctx.beginPath(); ctx.ellipse(h * .2, 0, h * .22, h * .05, .3, 0, 7); ctx.fill(); ctx.restore(); } ctx.restore(); }
+function hut(x, y, w) { ctx.fillStyle = '#c98b4f'; ctx.fillRect(x - w / 2, y - w * .5, w, w * .5); ctx.fillStyle = '#8a5a2b'; ctx.beginPath(); ctx.moveTo(x - w * .65, y - w * .45); ctx.lineTo(x, y - w * .95); ctx.lineTo(x + w * .65, y - w * .45); ctx.fill(); ctx.fillStyle = '#5a3a1c'; ctx.fillRect(x - w * .1, y - w * .3, w * .2, w * .3); }
+
+/* ------------------------------------------------------------------ particles */
+function drawParticles(kind, t, cam) {
+  if (!kind || kind === 'none') return;
+  const W = cv.width, H = cv.height, n = { rain: 140, snow: 90, stars: 70, fireflies: 45 }[kind] || 50;
+  for (let i = 0; i < n; i++) {
+    const r1 = Math.sin(i * 12.9898) * 43758.5453 % 1, r2 = Math.sin(i * 78.233) * 12345.678 % 1, d = .6 + Math.abs(Math.sin(i * 3.1)) * 3, k = 1 / d;
+    let x = Math.abs(r1), y = Math.abs(r2), sz = W * .006 * k * 1.6;
+    if (kind === 'rain') { y = (y + t * 1.4 * k) % 1.1 - .05; }
+    else if (kind === 'bubbles') { y = 1.05 - (y + t * .08 * k) % 1.1; x += Math.sin(t * 2 + i) * .02; }
+    else if (kind === 'fireflies' || kind === 'stars') { x += Math.sin(t * .4 + i) * .03; y = y * .8 + Math.cos(t * .3 + i) * .02; }
+    else { y = (y + t * .1 * k) % 1.1 - .05; x += Math.sin(t * 1.2 + i) * .03; }
+    const px = ((x - cam.x * k) % 1 + 1) % 1 * W, py = (y - cam.y * k) * H;
+    ctx.globalAlpha = clamp(.3 + .7 * k, 0, 1);
+    if (kind === 'rain') { ctx.strokeStyle = 'rgba(220,235,255,.7)'; ctx.lineWidth = sz * .4; ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + sz, py + sz * 9); ctx.stroke(); }
+    else if (kind === 'fireflies' || kind === 'stars') { const a = .5 + .5 * Math.sin(t * 4 + i * 3); ctx.globalAlpha *= a; ctx.fillStyle = kind === 'fireflies' ? '#fff59a' : '#fff'; ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = sz * 4; ctx.beginPath(); ctx.arc(px, py, sz, 0, 7); ctx.fill(); ctx.shadowBlur = 0; }
+    else if (kind === 'bubbles') { ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(px, py, sz * 2, 0, 7); ctx.stroke(); }
+    else { ctx.fillStyle = { snow: '#ffffff', petals: '#ffb7c8', leaves: '#d9902b' }[kind] || ['#ff4d6d', '#ffd166', '#06d6a0', '#118ab2', '#9b5de5'][i % 5]; ctx.save(); ctx.translate(px, py); ctx.rotate(t * 2 + i); ctx.beginPath(); kind === 'snow' ? ctx.arc(0, 0, sz, 0, 7) : ctx.ellipse(0, 0, sz * 1.6, sz * .8 * Math.abs(Math.cos(t * 3 + i)) + 1, 0, 0, 7); ctx.fill(); ctx.restore(); }
+  }
+  ctx.globalAlpha = 1;
+}
+
+/* ------------------------------------------------------------------ characters */
+function motionDelta(name, t, h, seed) {
+  const s = Math.sin(t * 6.283), d = { x: 0, y: 0, r: 0, sx: 1, sy: 1 };
+  switch (name) {
+    case 'bounce': { const p = t * 1.6 % 1; d.y = -4 * p * (1 - p) * h * .12; break; }
+    case 'jump': { const p = t * .9 % 1; if (p > .15 && p < .7) { const q = (p - .15) / .55; d.y = -4 * q * (1 - q) * h * .25; } else { const q = Math.sin((p < .15 ? p / .15 : (p - .7) / .3) * Math.PI); d.sx = 1 + .1 * q; d.sy = 1 - .1 * q; } break; }
+    case 'sway': d.r = s * .06; break;
+    case 'float': d.y = Math.sin(t * 2) * h * .03; d.r = Math.sin(t) * .02; break;
+    case 'walk': d.y = -Math.abs(Math.sin(t * 7)) * h * .025; d.r = Math.sin(t * 7) * .03; break;
+    case 'dance': d.r = Math.sin(t * 5) * .1; d.y = -Math.abs(Math.sin(t * 5)) * h * .05; d.x = Math.sin(t * 2.5) * h * .05; break;
+    case 'nod': d.r = Math.max(0, Math.sin(t * 5)) * .05; break;
+    case 'wave': d.r = Math.sin(t * 6) * .05; break;
+    case 'excited': d.y = -Math.abs(Math.sin(t * 9)) * h * .04; d.sx = 1 + Math.sin(t * 18) * .015; break;
+    default: { const k = (Math.sin(t * 1.6) + 1) / 2; d.sy = 1 + .02 * k; d.r = noise(t * .4, seed) * .02; }
+  }
+  return d;
+}
+
+function drawChar(c, t, speaking) {
+  const W = cv.width, H = cv.height, h = c.height * H;
+  const line = playing && playing.current && playing.current.character === c.id ? playing.current : null;
+  const m = motionDelta((line && line.motion) || c.motion, t, h, c.seed);
+  if (speaking) { m.y -= Math.abs(Math.sin(t * 13)) * h * .006; m.r += noise(t * 2, c.seed) * .015; }
+  ctx.save();
+  ctx.translate(c.x * W + m.x, c.y * H + m.y);
+  ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(0, -m.y + 4, h * .2, h * .03, 0, 0, 7); ctx.fill();
+  ctx.rotate(m.r); ctx.scale((c.flip ? -1 : 1) * m.sx, m.sy);
+  const blink = (t + c.seed) % 3.7 < .13;
+  if (c.img) {
+    const w = h * c.img.width / c.img.height; ctx.drawImage(c.img, -w / 2, -h, w, h);
+    const mx = (c.mouth.x - .5) * w, my = -h + c.mouth.y * h, mw = c.mouth.w * w;
+    mouth(mx, my, mw, c.shape, c.level, c.mouth.cover);
+    if (blink) for (const e of c.eyes) { ctx.fillStyle = c.skin; const ex = (e.x - .5) * w, ey = -h + e.y * h, r = e.r * w; ctx.beginPath(); ctx.ellipse(ex, ey, r * 1.15, r * 1.15, 0, 0, 7); ctx.fill(); ctx.strokeStyle = '#2b1a12'; ctx.lineWidth = r * .25; ctx.beginPath(); ctx.arc(ex, ey - r * .2, r, .3, Math.PI - .3); ctx.stroke(); }
+  } else builtin(c, h, t, blink);
+  ctx.restore();
+}
+
+function mouth(x, y, w, shape, lv, cover) {
+  if (cover) { ctx.fillStyle = cover; ctx.beginPath(); ctx.ellipse(x, y, w * .65, w * .4, 0, 0, 7); ctx.fill(); }
+  ctx.strokeStyle = '#3a1010'; ctx.lineWidth = Math.max(2, w * .07);
+  if (shape === 'rest' || lv < .06) { ctx.beginPath(); ctx.arc(x, y - w * .35, w * .45, .6, Math.PI - .6); ctx.stroke(); return; }
+  const sw = { round: .55, pucker: .4, wide: 1, open: .85, small: .7 }[shape] || .8, mw = w * sw, mh = w * (.15 + .6 * lv) * (shape === 'round' || shape === 'pucker' ? 1.25 : 1);
+  ctx.fillStyle = '#5a1414'; ctx.beginPath(); ctx.ellipse(x, y, mw / 2, mh / 2, 0, 0, 7); ctx.fill(); ctx.stroke();
+  if (mh > w * .25) { ctx.fillStyle = '#fbfbf6'; ctx.beginPath(); ctx.ellipse(x, y - mh * .32, mw * .36, mh * .14, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#d9534f'; ctx.beginPath(); ctx.ellipse(x, y + mh * .2, mw * .28, mh * .2, 0, 0, 7); ctx.fill(); }
+}
+
+function builtin(c, h, t, blink) {
+  const type = c.builtin || 'boy', u = h / 100, sk = c.skin, hair = c.hair, sh = c.shirt;
+  const L = (w, col) => { ctx.strokeStyle = col; ctx.lineWidth = w * u; ctx.lineCap = 'round'; };
+  if (type === 'cat') {
+    ctx.fillStyle = sh; ctx.beginPath(); ctx.ellipse(0, -22 * u, 26 * u, 22 * u, 0, 0, 7); ctx.fill();
+    L(6, sh); ctx.beginPath(); ctx.moveTo(22 * u, -20 * u); ctx.quadraticCurveTo(45 * u, -30 * u + Math.sin(t * 3) * 8 * u, 38 * u, -60 * u); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, -58 * u, 24 * u, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-22 * u, -66 * u); ctx.lineTo(-16 * u, -92 * u); ctx.lineTo(-4 * u, -78 * u); ctx.moveTo(22 * u, -66 * u); ctx.lineTo(16 * u, -92 * u); ctx.lineTo(4 * u, -78 * u); ctx.fill();
+    eyes(-9, -62, 5, blink, u, sh); mouth(0, -46 * u, 9 * u, c.shape, c.level); return;
+  }
+  const kid = type === 'boy' || type === 'girl', old = type === 'grandpa' || type === 'grandma', fem = type === 'girl' || type === 'woman' || type === 'grandma';
+  const headR = kid ? 22 : 17, bodyTop = kid ? -55 : -64, headY = bodyTop - headR + 2;
+  // legs
+  L(kid ? 7 : 8, '#2b2f3a'); ctx.beginPath(); ctx.moveTo(-7 * u, -18 * u); ctx.lineTo(-8 * u, 0); ctx.moveTo(7 * u, -18 * u); ctx.lineTo(8 * u, 0); ctx.stroke();
+  // body
+  ctx.fillStyle = sh; ctx.beginPath();
+  if (fem) { ctx.moveTo(-12 * u, bodyTop * u); ctx.lineTo(12 * u, bodyTop * u); ctx.lineTo(22 * u, -14 * u); ctx.lineTo(-22 * u, -14 * u); }
+  else ctx.roundRect(-15 * u, bodyTop * u, 30 * u, (-bodyTop - 16) * u, 10 * u);
+  ctx.fill();
+  // arms
+  const line = playing && playing.current && playing.current.character === c.id;
+  const wave = (c.motion === 'wave' || (line && playing.current.motion === 'wave')) ? Math.sin(t * 9) * .5 - 1.9 : .2 + Math.sin(t * 2) * .05;
+  L(6, sk); ctx.beginPath(); ctx.moveTo(-14 * u, (bodyTop + 6) * u); ctx.lineTo(-20 * u, (bodyTop + 30) * u); ctx.stroke();
+  ctx.save(); ctx.translate(14 * u, (bodyTop + 6) * u); ctx.rotate(-wave); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, 24 * u); ctx.stroke(); ctx.restore();
+  // head
+  ctx.fillStyle = sk; ctx.beginPath(); ctx.arc(0, headY * u, headR * u, 0, 7); ctx.fill();
+  ctx.fillStyle = old ? '#d9d9d9' : hair; ctx.beginPath(); ctx.arc(0, (headY - 2) * u, (headR + 1) * u, Math.PI * 1.02, Math.PI * 1.98); ctx.fill();
+  if (fem) { ctx.beginPath(); ctx.ellipse(-headR * .95 * u, (headY + 6) * u, 6 * u, headR * .8 * u, .1, 0, 7); ctx.ellipse(headR * .95 * u, (headY + 6) * u, 6 * u, headR * .8 * u, -.1, 0, 7); ctx.fill(); }
+  if (type === 'grandpa') { ctx.fillStyle = '#eeeeee'; ctx.beginPath(); ctx.ellipse(0, (headY + headR * .75) * u, headR * .6 * u, headR * .45 * u, 0, 0, 7); ctx.fill(); }
+  ctx.fillStyle = 'rgba(240,120,120,.35)'; ctx.beginPath(); ctx.arc(-headR * .55 * u, (headY + 5) * u, 3.5 * u, 0, 7); ctx.arc(headR * .55 * u, (headY + 5) * u, 3.5 * u, 0, 7); ctx.fill();
+  eyes(-headR * .38, headY - 2, kid ? 4.2 : 3.2, blink, u, sk);
+  if (old) { L(1.2, '#333'); ctx.beginPath(); ctx.arc(-headR * .38 * u, (headY - 2) * u, 5 * u, 0, 7); ctx.arc(headR * .38 * u, (headY - 2) * u, 5 * u, 0, 7); ctx.stroke(); }
+  mouth(0, (headY + headR * .5) * u, (kid ? 10 : 8) * u, c.shape, c.level);
+}
+function eyes(dx, y, r, blink, u, lid) {
+  for (const s of [-1, 1]) {
+    const x = s * -dx * u;
+    if (blink) { ctx.strokeStyle = '#2b1a12'; ctx.lineWidth = 1.4 * u; ctx.beginPath(); ctx.arc(x, y * u - r * .3 * u, r * u, .4, Math.PI - .4); ctx.stroke(); continue; }
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(x, y * u, r * u, r * 1.15 * u, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#1d140e'; ctx.beginPath(); ctx.arc(x + .5 * u, y * u + .5 * u, r * .55 * u, 0, 7); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x + 1.3 * u, y * u - .6 * u, r * .2 * u, 0, 7); ctx.fill();
+  }
+}
+
+/* ------------------------------------------------------------------ lip-sync from live audio */
+const fbuf = new Float32Array(2048), sbuf = new Uint8Array(1024);
+function readLevel(an) {
+  an.getFloatTimeDomainData(fbuf); let s = 0, z = 0;
+  for (let i = 0; i < fbuf.length; i++) { s += fbuf[i] * fbuf[i]; if (i && (fbuf[i] > 0) !== (fbuf[i - 1] > 0)) z++; }
+  an.getByteFrequencyData(sbuf); let a = 0, b = 0; for (let i = 2; i < 300; i++) { a += i * sbuf[i]; b += sbuf[i]; }
+  const binHz = an.context.sampleRate / 2 / sbuf.length, cent = b ? a / b * binHz : 0;
+  return { rms: Math.sqrt(s / fbuf.length), cent, zcr: z / fbuf.length };
+}
+function shapeFrom(lv, cent, zcr) {
+  if (lv < .08) return 'rest'; if (zcr > .25 && cent > 2500 && lv < .5) return 'small';
+  if (lv > .7) return cent < 900 ? 'round' : cent < 2200 ? 'wide' : 'open';
+  if (lv > .4) return cent < 750 ? 'pucker' : cent < 1000 ? 'round' : 'open';
+  return 'small';
+}
+
+/* ------------------------------------------------------------------ render loop */
+function camera(t, dur) {
+  const p = clamp(t / Math.max(dur, 1), 0, 1), e = ease(p), k = (scene && scene.camera) || 'static', c = { x: 0, y: 0, z: 1 };
+  if (k === 'dolly_in') c.z = 1 + .18 * e; else if (k === 'dolly_out') c.z = 1.18 - .18 * e; else if (k === 'zoom_in') c.z = 1 + .3 * e;
+  else if (k === 'pan_left') c.x = .06 - .12 * e; else if (k === 'pan_right') c.x = -.06 + .12 * e;
+  else if (k === 'orbit') { c.x = .05 * Math.sin(p * 6.283); c.z = 1.05 + .04 * Math.sin(p * 3.14); }
+  else if (k === 'handheld') { c.x = noise(t * 1.2, 2) * .006; c.y = noise(t, 5) * .006; c.z = 1.03; }
+  return c;
+}
+let lastTitleImg = null;
+function frame() {
+  const now = performance.now() / 1000;
+  const t = playing ? audioCtx.currentTime - playing.t0 : now;
+  const dur = playing ? playing.dur : 8;
+  const W = cv.width, H = cv.height;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  if (!scene) { requestAnimationFrame(frame); return; }
+  const cam = camera(t, dur);
+  // current line
+  if (playing) { playing.current = playing.timeline.find(l => t >= l.start && t <= l.end) || null; }
+  drawBackground(t, cam);
+  // characters on the subject plane (depth 1)
+  ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(cam.z, cam.z); ctx.translate(-W / 2 - cam.x * W, -H / 2 - cam.y * H);
+  for (const c of chars) {
+    let lv = 0, cent = 0, z = 0, speaking = false;
+    if (playing && playing.current && playing.current.character === c.id) {
+      if (playing.analyser) { const r = readLevel(playing.analyser); lv = clamp(r.rms / .12, 0, 1.2); cent = r.cent; z = r.zcr; }
+      else if (playing.fake) { lv = Math.abs(noise(t * 9, c.seed)) * .9 + .1; cent = 1200; }
+      speaking = lv > .08;
+    }
+    c.level = c.level * .45 + lv * .55; c.shape = shapeFrom(c.level, cent, z);
+    drawChar(c, t, speaking);
+  }
+  ctx.restore();
+  drawParticles(scene.particles, t, cam);
+  // vignette
+  const vg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .35, W / 2, H / 2, Math.max(W, H) * .75); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.35)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+  // title
+  if (scene.title) { const fs = Math.round(Math.min(W, H) * .075), pop = playing ? clamp(t / .4, 0, 1) : 1; ctx.save(); ctx.translate(W / 2, H * .09); ctx.scale(.6 + .4 * ease(pop), .6 + .4 * ease(pop)); ctx.font = `800 ${fs}px "Noto Sans Bengali","Hind Siliguri","Nirmala UI",sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.lineWidth = fs * .16; ctx.strokeStyle = '#e4572e'; ctx.strokeText(scene.title, 0, 0); ctx.fillStyle = '#fff'; ctx.fillText(scene.title, 0, 0); ctx.restore(); }
+  // subtitles
+  if (scene.subtitles !== false && playing && playing.current) caption(playing.current.text);
+  if (playing && t > playing.dur + .3) stopAll();
+  requestAnimationFrame(frame);
+}
+function caption(text) {
+  const W = cv.width, H = cv.height, fs = Math.round(Math.min(W, H) * .048);
+  ctx.font = `700 ${fs}px "Noto Sans Bengali","Hind Siliguri","Nirmala UI",sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const words = text.split(' '), lines = []; let cur = '';
+  for (const w of words) { const tst = cur ? cur + ' ' + w : w; if (ctx.measureText(tst).width > W * .84 && cur) { lines.push(cur); cur = w; } else cur = tst; }
+  lines.push(cur);
+  const lh = fs * 1.35, y0 = H * .8 - (lines.length - 1) * lh / 2;
+  const bw = Math.max(...lines.map(l => ctx.measureText(l).width)) + fs;
+  ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.beginPath(); ctx.roundRect(W / 2 - bw / 2, y0 - lh / 2 - fs * .2, bw, lh * lines.length + fs * .4, fs * .4); ctx.fill();
+  ctx.fillStyle = '#fff'; lines.forEach((l, i) => ctx.fillText(l, W / 2, y0 + i * lh));
+}
+
+/* ------------------------------------------------------------------ voice */
+async function geminiTTS(text, voice, style) {
+  const key = $('gkey').value.trim();
+  if (!key) throw new Error('Gemini API key দিন (ভয়েস অংশে), অথবা অন্য ভয়েস উৎস বেছে নিন');
+  const ck = [text, voice, style].join('|'); if (voiceCache.has(ck)) return voiceCache.get(ck);
+  const body = { contents: [{ parts: [{ text: style ? `${style}:\n${text}` : text }] }], generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice || 'Kore' } } } } };
+  const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify(body) });
+  const j = await r.json();
+  if (!r.ok) throw new Error('Gemini: ' + ((j.error && j.error.message) || r.status));
+  const b64 = j.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data; if (!b64) throw new Error('Gemini কোনো অডিও দেয়নি');
+  const bin = atob(b64), pcm = new Int16Array(bin.length / 2); for (let i = 0; i < pcm.length; i++) pcm[i] = (bin.charCodeAt(i * 2) | bin.charCodeAt(i * 2 + 1) << 8) << 16 >> 16;
+  const buf = audioCtx.createBuffer(1, pcm.length, 24000), ch = buf.getChannelData(0); for (let i = 0; i < pcm.length; i++) ch[i] = pcm[i] / 32768;
+  voiceCache.set(ck, buf); return buf;
+}
+async function fileToBuffer(blob) { return audioCtx.decodeAudioData(await blob.arrayBuffer()); }
+
+async function buildAudio() {
+  audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+  await audioCtx.resume();
+  const src = $('vsrc').value, lines = scene.lines || [], timeline = [];
+  if (src === 'upload' || src === 'mic') {
+    const blob = src === 'upload' ? $('afile').files[0] : micAudio;
+    if (!blob) throw new Error(src === 'upload' ? 'অডিও ফাইল বেছে নিন' : 'আগে মাইকে রেকর্ড করুন');
+    const buf = await fileToBuffer(blob);
+    timeline.push({ character: chars[0].id, text: lines.map(l => l.text).join(' '), start: .3, end: .3 + buf.duration, buf, motion: lines[0] && lines[0].motion });
+    return { timeline, dur: .3 + buf.duration + .5 };
+  }
+  let t = .4;
+  for (const [i, l] of lines.entries()) {
+    if (src === 'browser') { const d = Math.max(1.5, l.text.length * .075); timeline.push({ ...l, start: t, end: t + d }); t += d + (l.pause ?? .35); continue; }
+    status(`ভয়েস তৈরি হচ্ছে... (${i + 1}/${lines.length})`);
+    const buf = await geminiTTS(l.text, l.voice, l.style);
+    timeline.push({ ...l, start: t, end: t + buf.duration, buf }); t += buf.duration + (l.pause ?? .35);
+  }
+  return { timeline, dur: t + .4 };
+}
+
+async function play(record) {
+  stopAll(true);
+  $('btnPlay').disabled = $('btnRec').disabled = true;
+  try {
+    if (!scene) await applyScene($('scene').value);
+    const { timeline, dur } = await buildAudio();
+    const dest = audioCtx.createMediaStreamDestination(), an = audioCtx.createAnalyser(); an.fftSize = 2048; an.smoothingTimeConstant = .3;
+    an.connect(audioCtx.destination); an.connect(dest);
+    const t0 = audioCtx.currentTime + .15;
+    playing = { t0, dur, timeline, analyser: $('vsrc').value === 'browser' ? null : an, fake: $('vsrc').value === 'browser', sources: [] };
+    for (const l of timeline) if (l.buf) { const s = audioCtx.createBufferSource(); s.buffer = l.buf; s.connect(an); s.start(t0 + l.start); playing.sources.push(s); }
+    if ($('vsrc').value === 'browser' && 'speechSynthesis' in window) {
+      speechSynthesis.cancel(); const vs = speechSynthesis.getVoices(), bn = vs.find(v => /bn/i.test(v.lang));
+      for (const l of timeline) setTimeout(() => { const u = new SpeechSynthesisUtterance(l.text); u.lang = 'bn-BD'; if (bn) u.voice = bn; speechSynthesis.speak(u); }, l.start * 1000);
+    }
+    if (record) startRecording(dest.stream);
+    status(record ? '⏺ ভিডিও রেকর্ড হচ্ছে... শেষ হলে ডাউনলোড বাটন আসবে' : '▶ চলছে');
+  } catch (e) { status(e.message, true); $('btnPlay').disabled = $('btnRec').disabled = false; playing = null; }
+}
+function startRecording(aStream) {
+  const vStream = cv.captureStream(30), tracks = [...vStream.getVideoTracks(), ...aStream.getAudioTracks()];
+  const types = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'];
+  const mime = types.find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || '';
+  recorder = new MediaRecorder(new MediaStream(tracks), mime ? { mimeType: mime, videoBitsPerSecond: 8e6 } : {});
+  const chunks = []; recorder.ondataavailable = e => e.data.size && chunks.push(e.data);
+  recorder.onstop = () => {
+    const blob = new Blob(chunks, { type: recorder.mimeType || 'video/webm' }), ext = /mp4/.test(blob.type) ? 'mp4' : 'webm';
+    const a = $('dl'); a.href = URL.createObjectURL(blob); a.download = `motion-voice-${Date.now()}.${ext}`; a.hidden = false; a.textContent = `⬇ ভিডিও ডাউনলোড (${ext.toUpperCase()}, ${(blob.size / 1e6).toFixed(1)} MB)`;
+    status(ext === 'webm' ? 'তৈরি! (WebM — Facebook/YouTube নেয়; MP4 লাগলে Chrome/Edge-এর নতুন ভার্সন ব্যবহার করুন)' : 'তৈরি! নিচের বাটনে ডাউনলোড করুন');
+    recorder = null;
+  };
+  recorder.start(250);
+}
+function stopAll(silent) {
+  if (playing) { for (const s of playing.sources) try { s.stop(); } catch (e) {} playing = null; }
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+  if (recorder && recorder.state !== 'inactive') recorder.stop();
+  $('btnPlay').disabled = $('btnRec').disabled = false;
+  if (!silent && !recorder) status('থেমেছে');
+}
+
+/* ------------------------------------------------------------------ UI wiring */
+$('scene').value = JSON.stringify(EX1, null, 2);
+async function apply() { try { await applyScene($('scene').value); status('✅ সিন প্রয়োগ হয়েছে। ▶ প্লে চাপুন।'); } catch (e) { status('সিন কোডে ভুল: ' + e.message, true); } }
+$('btnApply').onclick = apply;
+$('btnExample').onclick = () => { $('scene').value = JSON.stringify(EX2, null, 2); apply(); };
+$('btnCopy').onclick = async () => { try { await navigator.clipboard.writeText($('scene').value); status('কপি হয়েছে'); } catch (e) { status('কপি হয়নি — নিজে সিলেক্ট করে কপি করুন', true); } };
+$('btnPlay').onclick = () => play(false);
+$('btnRec').onclick = () => { $('dl').hidden = true; play(true); };
+$('btnStop').onclick = () => stopAll();
+$('vsrc').onchange = () => { const v = $('vsrc').value; $('gemBox').hidden = v !== 'gemini'; $('upBox').hidden = v !== 'upload'; $('micBox').hidden = v !== 'mic'; };
+$('cfile').onchange = async () => { const f = $('cfile').files[0]; if (!f) return; userCharImg = await loadImg(URL.createObjectURL(f)); await apply(); status('ছবি বসেছে। এখন "👄 মুখ বসাও" চেপে মুখে ট্যাপ করুন।'); };
+$('bfile').onchange = async () => { const f = $('bfile').files[0]; if (!f) return; bgImg = await loadImg(URL.createObjectURL(f)); status('ব্যাকগ্রাউন্ড বসেছে'); };
+$('btnMouth').onclick = () => { pickMode = 'mouth'; status('ক্যানভাসে প্রথম চরিত্রের মুখের মাঝখানে ট্যাপ করুন'); };
+$('btnEyes').onclick = () => { pickMode = 'eyes'; eyePicks = []; status('প্রথমে বাম চোখে, তারপর ডান চোখে ট্যাপ করুন'); };
+cv.addEventListener('click', e => {
+  if (!pickMode || !chars[0] || !chars[0].img) { if (pickMode) status('আগে "চরিত্রের ছবি" আপলোড করুন', true); pickMode = null; return; }
+  const r = cv.getBoundingClientRect(), sc = Math.min(r.width / cv.width, r.height / cv.height), ox = (r.width - cv.width * sc) / 2, oy = (r.height - cv.height * sc) / 2;
+  const X = (e.clientX - r.left - ox) / sc, Y = (e.clientY - r.top - oy) / sc, c = chars[0], h = c.height * cv.height, w = h * c.img.width / c.img.height;
+  const fx = (X - (c.x * cv.width - w / 2)) / w, fy = (Y - (c.y * cv.height - h)) / h;
+  if (pickMode === 'mouth') { c.mouth = { x: +fx.toFixed(3), y: +fy.toFixed(3), w: c.mouth.w || .14, cover: c.skin }; pickMode = null; status('মুখ বসেছে ✅ (মুখ বড়/ছোট করতে সিন কোডে mouth.w বদলান)'); }
+  else { eyePicks.push({ x: +fx.toFixed(3), y: +fy.toFixed(3), r: .035 }); if (eyePicks.length === 2) { c.eyes = eyePicks; pickMode = null; status('চোখ বসেছে ✅'); } }
+  try { const s = JSON.parse($('scene').value); Object.assign(s.characters[0], { mouth: c.mouth, eyes: c.eyes }); $('scene').value = JSON.stringify(s, null, 2); } catch (err) {}
+});
+let micRec = null;
+$('btnMic').onclick = async () => {
+  if (micRec) { micRec.stop(); return; }
+  try {
+    const st = await navigator.mediaDevices.getUserMedia({ audio: true }); const ch = []; micRec = new MediaRecorder(st);
+    micRec.ondataavailable = e => ch.push(e.data); micRec.onstop = () => { micAudio = new Blob(ch, { type: micRec.mimeType }); st.getTracks().forEach(t => t.stop()); micRec = null; $('btnMic').textContent = '🎙 আবার রেকর্ড'; $('micInfo').textContent = 'রেকর্ড হয়েছে ✅'; };
+    micRec.start(); $('btnMic').textContent = '⏹ রেকর্ড থামাও'; $('micInfo').textContent = 'বলুন...';
+  } catch (e) { status('মাইক পাওয়া যায়নি: ' + e.message, true); }
+};
+apply();
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
