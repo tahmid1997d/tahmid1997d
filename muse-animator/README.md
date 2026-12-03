@@ -1,3 +1,13 @@
+---
+title: Muse Animator
+emoji: 🎬
+colorFrom: indigo
+colorTo: pink
+sdk: docker
+app_port: 8000
+pinned: false
+---
+
 # Muse 2D/2.5D Animation & Multilingual Voice Server
 
 এই প্যাকেজটি দিয়ে আপনি **Meta Muse AI**-এর সাথে যুক্ত হয়ে কোডের মাধ্যমে **2D ও 2.5D অ্যানিমেশন + বহুভাষিক (বাংলা, ইংরেজি, হিন্দি, উর্দু, আরবি) ইমোশনাল ভয়েস ও সাউন্ড ইফেক্ট** তৈরি করতে পারবেন।
